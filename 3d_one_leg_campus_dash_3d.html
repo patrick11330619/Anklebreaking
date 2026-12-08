@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>單腳跳校園衝刺 3D | One-Leg Campus Dash 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #1e293b; font-family: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
+    #game-container { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    button, .modal-card, .shop-tab, .shop-buy-btn { touch-action: manipulation; pointer-events: auto; }
+
+    /* HUD */
+    #hud {
+      position: fixed; top: 0; left: 0; right: 0; padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 10;
+    }
+    .hud-group { display: flex; flex-direction: column; gap: 8px; }
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px;
+      padding: 6px 14px; color: #fff; font-weight: 700; font-size: 14px;
+      display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    }
+    .hud-score { font-size: 20px; color: #fde047; letter-spacing: 0.5px; }
+    .hud-star { color: #fbbf24; }
+    .hud-combo { color: #38bdf8; }
+
+    /* Classroom Stage Progress Bar */
+    #stage-bar-wrap {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.76); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px;
+      padding: 6px 16px; display: flex; align-items: center; gap: 10px;
+      color: #f8fafc; font-size: 13px; font-weight: 700; z-index: 10; pointer-events: none;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    }
+    #stage-track {
+      width: 124px; height: 8px; background: rgba(255,255,255,0.18);
+      border-radius: 999px; overflow: hidden; position: relative;
+    }
+    #stage-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #4ade80);
+      border-radius: 999px; transition: width 0.12s linear;
+    }
+
+    /* 1000m Non-Intrusive Top Milestone Toast */
+    #milestone-toast {
+      position: fixed; top: 56px; left: 50%; transform: translate(-50%, -18px);
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(120, 53, 15, 0.94));
+      border: 1.5px solid #facc15; border-radius: 999px;
+      padding: 7px 20px; color: #fef08a; font-size: 14px; font-weight: 900;
+      box-shadow: 0 8px 24px rgba(250, 204, 21, 0.38);
+      z-index: 14; pointer-events: none; opacity: 0;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      white-space: nowrap;
+    }
+    #milestone-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* Floating Popups & Cutscene Banner */
+    #popup-layer { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
+    .float-msg {
+      position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%);
+      font-size: 24px; font-weight: 900; color: #fde047;
+      text-shadow: 0 3px 10px rgba(0,0,0,0.65); animation: popUp 0.9s ease-out forwards;
+      white-space: nowrap;
+    }
+    @keyframes popUp {
+      0% { opacity: 0; transform: translate(-50%, -10%) scale(0.7); }
+      25% { opacity: 1; transform: translate(-50%, -55%) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -130%) scale(0.95); }
+    }
+
+    #cutscene-banner {
+      position: fixed; bottom: 14%; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88); border: 2px solid #facc15;
+      color: #fff; padding: 14px 26px; border-radius: 18px;
+      font-size: 18px; font-weight: 800; text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45); z-index: 25; display: none;
+      max-width: 90vw;
+    }
+
+    /* Clean Right-Side Action Buttons */
+    #controls-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 12;
+      display: flex; justify-content: flex-end; align-items: flex-end; padding: 22px;
+    }
+    .action-btns { display: flex; flex-direction: column; gap: 10px; pointer-events: auto; align-items: flex-end; }
+    .ctrl-btn {
+      border: none; border-radius: 18px; font-weight: 900; color: #0f172a;
+      cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+      transition: transform 0.08s;
+    }
+    .ctrl-btn:active { transform: scale(0.93); }
+    #btn-shield {
+      background: linear-gradient(135deg, #38bdf8, #0284c7); color: #fff;
+      padding: 10px 16px; font-size: 13px; display: none;
+    }
+    #btn-slide {
+      background: linear-gradient(135deg, #a78bfa, #7c3aed); color: #fff;
+      padding: 12px 20px; font-size: 14px;
+    }
+    #btn-jump {
+      background: linear-gradient(135deg, #fde047, #f59e0b);
+      width: 84px; height: 84px; border-radius: 50%; font-size: 16px;
+    }
+
+    /* Modals (Start, Shop, Game Over) */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.74);
+      backdrop-filter: blur(8px); z-index: 40;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    #shop-modal { z-index: 60; }
+    .modal-card {
+      background: linear-gradient(160deg, #1e293b, #0f172a);
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 26px;
+      padding: 26px; width: 100%; max-width: 540px; color: #f8fafc;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.6); text-align: center;
+      max-height: 90vh; overflow-y: auto; position: relative; z-index: 2;
+    }
+    .title-badge {
+      display: inline-block; background: rgba(250, 204, 21, 0.16); color: #fde047;
+      border: 1px solid rgba(250, 204, 21, 0.4); border-radius: 999px;
+      padding: 4px 14px; font-size: 12px; font-weight: 800; margin-bottom: 10px;
+    }
+    h1 { font-size: 28px; font-weight: 900; margin-bottom: 8px; letter-spacing: 0.5px; }
+    .subtitle { color: #cbd5e1; font-size: 14px; line-height: 1.55; margin-bottom: 18px; }
+    .tips-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+      margin-bottom: 20px; text-align: left;
+    }
+    .tip-item {
+      background: rgba(255,255,255,0.06); border-radius: 12px; padding: 10px 12px;
+      font-size: 12px; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.08);
+    }
+    .tip-item strong { color: #fde047; display: block; margin-bottom: 2px; font-size: 13px; }
+    .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .primary-btn {
+      background: linear-gradient(135deg, #facc15, #f97316); color: #0f172a;
+      border: none; border-radius: 16px; padding: 14px 28px; font-size: 17px;
+      font-weight: 900; cursor: pointer; box-shadow: 0 8px 22px rgba(249, 115, 22, 0.4);
+      flex: 1; min-width: 150px;
+    }
+    .secondary-btn {
+      background: rgba(255,255,255,0.12); color: #fff;
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 16px;
+      padding: 14px 22px; font-size: 16px; font-weight: 800; cursor: pointer;
+    }
+
+    /* Shop UI */
+    .shop-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .shop-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; }
+    .shop-tab {
+      background: rgba(255,255,255,0.08); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
+    .shop-tab.active { background: #fde047; color: #0f172a; border-color: #fde047; }
+    .shop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; text-align: left; }
+    .shop-item {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    }
+    .shop-item.equipped { border-color: #4ade80; background: rgba(74, 222, 128, 0.12); }
+    .shop-item-title { font-weight: 800; font-size: 14px; color: #fff; }
+    .shop-item-desc { font-size: 11px; color: #94a3b8; line-height: 1.4; }
+    .shop-buy-btn {
+      border: none; border-radius: 10px; padding: 7px 10px; font-size: 12px; font-weight: 800;
+      cursor: pointer; width: 100%; background: #fde047; color: #0f172a;
+    }
+    .shop-buy-btn.equip { background: #38bdf8; color: #0f172a; }
+    .shop-buy-btn.equipped { background: #4ade80; color: #052e16; cursor: default; }
+    .shop-buy-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .hidden { display: none !important; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="hud-pill hud-score">🏆 <span id="hud-score">0</span></div>
+      <div class="hud-pill"><span class="hud-star">⭐</span> <span id="hud-stars">0</span></div>
+    </div>
+    <div class="hud-group" style="align-items:flex-end;">
+      <div class="hud-pill">📏 <span id="hud-dist">0</span> m</div>
+      <div class="hud-pill hud-combo" id="hud-combo-pill" style="display:none;">⚡ x<span id="hud-combo">1</span></div>
+    </div>
+  </div>
+
+  <!-- Classroom Progress Bar -->
+  <div id="stage-bar-wrap">
+    <span>🏀</span>
+    <div id="stage-track"><div id="stage-fill"></div></div>
+    <span id="stage-target-label">一年一班</span>
+  </div>
+
+  <!-- 1000m Milestone Toast -->
+  <div id="milestone-toast">🏅 突破 1,000 公尺大關！獎勵 +20 ⭐</div>
+
+  <div id="popup-layer"></div>
+  <div id="cutscene-banner"></div>
+
+  <!-- Clean Right-Side Touch Controls -->
+  <div id="controls-overlay">
+    <div class="action-btns">
+      <button id="btn-shield" class="ctrl-btn">🛡️ 開啟護盾 (<span id="shield-count">0</span>)</button>
+      <button id="btn-slide" class="ctrl-btn">⬇️ 滑鏟鑽過</button>
+      <button id="btn-jump" class="ctrl-btn">JUMP</button>
+    </div>
+  </div>
+
+  <!-- Start Modal -->
+  <div id="start-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="title-badge">3D CAMPUS ARCADE RUNNER</div>
+      <h1>單腳跳校園衝刺 3D</h1>
+      <p class="subtitle">在延平中學籃球場不小心扭傷了右腳，上課鐘聲卻響起了！<br>高速單腳跳閃避校園障礙、收集黃金星星並衝回教室！</p>
+      <div class="tips-grid">
+        <div class="tip-item"><strong>👆 點擊 / 上滑跳躍</strong>輕點小跳、向上滑動蓄力高跳</div>
+        <div class="tip-item"><strong>👈👉 左右滑動切道</strong>滑一下精準橫移一個跑道寬度</div>
+        <div class="tip-item"><strong>👇 向下滑動滑鏟</strong>鑽過懸空社團布條橫桿</div>
+        <div class="tip-item"><strong>⚡ 落地秒跳連擊</strong>落地瞬間起跳觸發加速與高分</div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-start" class="primary-btn">🏃 立即開跑</button>
+        <button id="btn-open-shop-start" class="secondary-btn">🏪 校園福利社</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shop Modal -->
+  <div id="shop-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="shop-header">
+        <h2 style="font-size:22px;font-weight:900;">🏪 校園福利社商店</h2>
+        <div class="hud-pill"><span class="hud-star">⭐</span> <span id="shop-stars">0</span></div>
+      </div>
+      <div class="shop-tabs" id="shop-tabs">
+        <button class="shop-tab active" data-tab="skins">🎭 角色造型</button>
+        <button class="shop-tab" data-tab="accessories">🎀 身上裝飾</button>
+        <button class="shop-tab" data-tab="shoes">👟 運動鞋具</button>
+        <button class="shop-tab" data-tab="items">🎒 跑酷道具</button>
+        <button class="shop-tab" data-tab="themes">🏫 校園場景</button>
+      </div>
+      <div class="shop-grid" id="shop-grid"></div>
+      <button id="btn-close-shop" class="primary-btn" style="width:100%;">完成並返回</button>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="gameover-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="title-badge" id="gameover-badge">哎呀！踢到障礙物了</div>
+      <h1 id="gameover-title">差一點就到教室了！</h1>
+      <p class="subtitle" id="gameover-summary">本次跑出 0m，獲得 0 分與 0 顆星星</p>
+      <div class="btn-row">
+        <button id="btn-restart" class="primary-btn">🔄 再跳一次</button>
+        <button id="btn-open-shop-over" class="secondary-btn">🏪 福利社</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== Web Audio Procedural SFX ====================
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(freq, type, duration, vol = 0.14, slideTo = null) {
+      try {
+        ensureAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+    const SFX = {
+      hop: () => playTone(340, 'sine', 0.11, 0.12, 540),
+      bigJump: () => playTone(400, 'triangle', 0.2, 0.16, 780),
+      perfect: () => { playTone(587, 'triangle', 0.11, 0.15, 880); setTimeout(() => playTone(880, 'sine', 0.15, 0.14, 1174), 65); },
+      star: () => playTone(980, 'sine', 0.13, 0.13, 1480),
+      dash: () => playTone(270, 'sine', 0.08, 0.1, 420),
+      slide: () => playTone(280, 'sawtooth', 0.15, 0.08, 120),
+      stageClear: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.2, 0.16), i * 80)); },
+      crash: () => playTone(160, 'sawtooth', 0.32, 0.2, 55),
+      shieldBreak: () => playTone(440, 'square', 0.22, 0.15, 190)
+    };
+
+    // ==================== Save Data & Shop Catalog ====================
+    const STORAGE_KEY = 'one_leg_campus_dash_3d_v7';
+    const defaultSave = {
+      stars: 20,
+      bestScore: 0,
+      unlockedSkins: ['athlete'],
+      equippedSkin: 'athlete',
+      unlockedAccessories: ['none'],
+      equippedAccessory: 'none',
+      unlockedShoes: ['canvas'],
+      equippedShoe: 'canvas',
+      unlockedThemes: ['day'],
+      equippedTheme: 'day',
+      items: { shield: 1, magnet: 0, boost: 0 }
+    };
+    let saveData = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'));
+    if (!saveData.items) saveData.items = { shield: 1, magnet: 0, boost: 0 };
+    if (!saveData.unlockedShoes) saveData.unlockedShoes = ['canvas'];
+    if (!saveData.equippedShoe) saveData.equippedShoe = 'canvas';
+    function persistSave() { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); }
+
+    const SHOP_CATALOG = {
+      skins: [
+        { id: 'athlete', name: '💜 延平紫運動服', desc: '白底紫邊 V 領上衣與深紫側白條長褲', cost: 0 },
+        { id: 'nerd', name: '🤓 眼鏡資優生', desc: '黑框眼鏡搭配學院風領結制服', cost: 15 },
+        { id: 'kangaroo', name: '🦘 校園袋鼠王', desc: '天生單腳跳躍好手，自帶育兒袋', cost: 30 },
+        { id: 'robot', name: '🤖 社團機器人', desc: '科技社團打造的發光天線機甲', cost: 50 }
+      ],
+      accessories: [
+        { id: 'none', name: '✨ 簡約原裝', desc: '不配戴額外裝飾，輕裝上陣', cost: 0 },
+        { id: 'crown', name: '👑 黃金皇冠', desc: '閃耀奪目的校園運動會冠軍皇冠', cost: 20 },
+        { id: 'cat_ears', name: '🐱 貓耳髮箍', desc: '園遊會超人氣可愛立體貓耳頭飾', cost: 25 },
+        { id: 'backpack', name: '🎒 迷你書包', desc: '背上裝滿課本與幸運吊飾的書包', cost: 30 },
+        { id: 'wings', name: '🕊️ 天使小翅膀', desc: '隨單腳跳節奏拍動的純白羽翼', cost: 40 },
+        { id: 'cape', name: '🔥 烈焰披風', desc: '奔跑時在身後帥氣飄揚的紅色披風', cost: 45 },
+        { id: 'halo', name: '💫 冠軍光環', desc: '頭頂懸浮的金色能量光環', cost: 55 }
+      ],
+      shoes: [
+        { id: 'canvas', name: '👟 經典帆布鞋', desc: '標準校園運動鞋（無額外加成）', cost: 0, jumpMult: 1.0, scoreMult: 1.0, color: 0xef4444 },
+        { id: 'air_runner', name: '🌬️ 氣墊慢跑鞋', desc: '彈力氣墊，跳躍高度 +12%', cost: 25, jumpMult: 1.12, scoreMult: 1.0, color: 0x38bdf8 },
+        { id: 'gold_boots', name: '⚡ 黃金衝刺靴', desc: '閃電鞋底，距離得分 +25%', cost: 35, jumpMult: 1.0, scoreMult: 1.25, color: 0xfacc15 },
+        { id: 'spring_pro', name: '🚀 彈簧運動鞋', desc: '頂級科技鞋款，跳高 +10% 且得分 +20%', cost: 60, jumpMult: 1.10, scoreMult: 1.20, color: 0xa855f7 }
+      ],
+      items: [
+        { id: 'shield', name: '🛡️ 校園防撞護盾', desc: '消耗品：局內可隨時開啟抵擋一次撞擊', cost: 10 },
+        { id: 'magnet', name: '🧲 星星磁鐵 (開局)', desc: '消耗品：下局開跑自動吸附周圍星星 15 秒', cost: 12 },
+        { id: 'boost', name: '🚀 開局噴射衝刺', desc: '消耗品：下局開跑無敵衝刺 180m', cost: 15 }
+      ],
+      themes: [
+        { id: 'day', name: '☀️ 晴空操場', desc: '藍天白雲與柔和霧面紅磚跑道', cost: 0 },
+        { id: 'sunset', name: '🌇 黃昏放學路', desc: '夕陽餘暉映照下的晚自習衝刺', cost: 25 },
+        { id: 'cherry', name: '🌸 櫻花季校園', desc: '浪漫粉櫻天空與飄落櫻花花瓣', cost: 35 },
+        { id: 'autumn', name: '🍂 楓葉秋日操場', desc: '金秋暖陽與楓紅跑道氛圍', cost: 40 },
+        { id: 'night', name: '🌙 星光夜跑道', desc: '路燈與星光點綴的夜間校園冒險', cost: 45 }
+      ]
+    };
+
+    const THEME_CONFIGS = {
+      day: {
+        sky: 0x7dd3fc, fog: 0xbae6fd, ground: 0x4ade80, track: 0xb84a45,
+        sunColor: 0xfffbeb, sunIntensity: 1.15, ambient: 0.75, petals: null, isNight: false,
+        cutsceneIntro: '體育課籃下搶籃板時不小心扭傷了右腳！',
+        cutsceneCall: '🔔 上課鐘響了！快單腳跳回教室！'
+      },
+      sunset: {
+        sky: 0xfb923c, fog: 0xfdba74, ground: 0x65a30d, track: 0x9e3f3b,
+        sunColor: 0xffedd5, sunIntensity: 1.12, ambient: 0.68, petals: null, isNight: false,
+        cutsceneIntro: '放學後留校練投籃，落地時右腳踝扭了一下！',
+        cutsceneCall: '🌇 晚自習要開始了！快單腳跳回教室！'
+      },
+      cherry: {
+        sky: 0xfbcfe8, fog: 0xfce7f3, ground: 0x86efac, track: 0xb94e5a,
+        sunColor: 0xfff1f2, sunIntensity: 1.15, ambient: 0.78, petals: 0xf472b6, isNight: false,
+        cutsceneIntro: '櫻花樹下打球太投入，落地時右腳不小心扭傷了！',
+        cutsceneCall: '🌸 社團發表會快開始了！快單腳跳去教室！'
+      },
+      autumn: {
+        sky: 0xfde68a, fog: 0xfef3c7, ground: 0xd97706, track: 0x963d38,
+        sunColor: 0xfef9c3, sunIntensity: 1.1, ambient: 0.72, petals: 0xea580c, isNight: false,
+        cutsceneIntro: '秋日操場搶籃板踩到落葉，右腳不小心扭傷了！',
+        cutsceneCall: '🍂 班會時間到了！快單腳跳回教室！'
+      },
+      night: {
+        sky: 0x0f172a, fog: 0x1e293b, ground: 0x14532d, track: 0x7f3532,
+        sunColor: 0xe0f2fe, sunIntensity: 0.68, ambient: 0.56, petals: 0xfef08a, isNight: true,
+        cutsceneIntro: '社團夜練搶籃板扭傷了右腳，校園路燈全亮了！',
+        cutsceneCall: '🌙 校園門禁時間到了！快單腳跳回家！'
+      }
+    };
+
+    const CLASSROOM_NAMES = [
+      '一年一班', '自然實驗室', '音樂教室', '美術教室',
+      '電腦教室', '社會科教室', '圖書閱覽室', '社團活動室'
+    ];
+    const STAGE_INTERVAL = 600; // 600m per classroom
+
+    // ==================== Three.js Scene Setup ====================
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 180);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+    dirLight.position.set(16, 28, 18);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 90;
+    const dCam = 26;
+    dirLight.shadow.camera.left = -dCam;
+    dirLight.shadow.camera.right = dCam;
+    dirLight.shadow.camera.top = dCam;
+    dirLight.shadow.camera.bottom = -dCam;
+    scene.add(dirLight);
+
+    // Continuous Long Track & Grass Ground (Matte Brick Red PU Track)
+    const groundGeo = new THREE.PlaneGeometry(160, 260);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.92 });
+    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.set(0, -0.04, -80);
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+
+    const LANE_WIDTH = 2.45;
+    const TRACK_WIDTH = LANE_WIDTH * 3 + 1.1;
+    const trackGeo = new THREE.PlaneGeometry(TRACK_WIDTH, 260);
+    const trackMat = new THREE.MeshStandardMaterial({ color: 0xb84a45, roughness: 0.88, metalness: 0.02 });
+    const trackMesh = new THREE.Mesh(trackGeo, trackMat);
+    trackMesh.rotation.x = -Math.PI / 2;
+    trackMesh.position.set(0, 0.0, -80);
+    trackMesh.receiveShadow = true;
+    scene.add(trackMesh);
+
+    // Continuous White Lane Lines
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    [-TRACK_WIDTH / 2 + 0.15, -LANE_WIDTH / 2, LANE_WIDTH / 2, TRACK_WIDTH / 2 - 0.15].forEach(lx => {
+      const lGeo = new THREE.PlaneGeometry(0.11, 260);
+      const lMesh = new THREE.Mesh(lGeo, lineMat);
+      lMesh.rotation.x = -Math.PI / 2;
+      lMesh.position.set(lx, 0.012, -80);
+      scene.add(lMesh);
+    });
+
+    // Golden Rim Pulse for 1000m Milestone
+    const rimPulseMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.0 });
+    const rimPulseL = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 22), rimPulseMat);
+    rimPulseL.rotation.x = -Math.PI / 2;
+    rimPulseL.position.set(-TRACK_WIDTH / 2 + 0.15, 0.025, -18);
+    const rimPulseR = rimPulseL.clone();
+    rimPulseR.position.x = TRACK_WIDTH / 2 - 0.15;
+    scene.add(rimPulseL, rimPulseR);
+    let rimPulseZ = 20;
+
+    // ==================== Starting Basketball Court + Yanping High School Landmark ====================
+    const courtGroup = new THREE.Group();
+    const courtFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(9.5, 13),
+      new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.75 })
+    );
+    courtFloor.rotation.x = -Math.PI / 2;
+    courtFloor.position.set(-10.2, 0.01, 0);
+    courtFloor.receiveShadow = true;
+    courtGroup.add(courtFloor);
+
+    const courtBorder = new THREE.Mesh(
+      new THREE.PlaneGeometry(9.9, 13.4),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    courtBorder.rotation.x = -Math.PI / 2;
+    courtBorder.position.set(-10.2, 0.005, 0);
+    courtGroup.add(courtBorder);
+
+    // Basketball Hoop Stand
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
+    const hoopPole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.4, 12), poleMat);
+    hoopPole.position.set(-14.2, 2.2, -2.5);
+    hoopPole.castShadow = true;
+    courtGroup.add(hoopPole);
+
+    const hoopArm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.14), poleMat);
+    hoopArm.position.set(-13.65, 4.1, -2.5);
+    courtGroup.add(hoopArm);
+
+    const backboard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 1.15, 1.75),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 })
+    );
+    backboard.position.set(-13.1, 4.15, -2.5);
+    courtGroup.add(backboard);
+
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.36, 0.04, 10, 24),
+      new THREE.MeshStandardMaterial({ color: 0xf97316 })
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(-12.68, 3.85, -2.5);
+    courtGroup.add(rim);
+
+    const cutsceneBall = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.6 })
+    );
+    cutsceneBall.position.set(-10.5, 0.24, -1.5);
+    cutsceneBall.castShadow = true;
+    courtGroup.add(cutsceneBall);
+
+    // Yanping High School Building (昭陽樓 & 進英樓) Exclusively at Starting Area
+    function createYanpingSignTexture(vertical) {
+      const c = document.createElement('canvas');
+      c.width = vertical ? 128 : 512;
+      c.height = vertical ? 512 : 128;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#eab308';
+      ctx.strokeStyle = '#713f12';
+      ctx.lineWidth = 4;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (vertical) {
+        ctx.font = '900 72px "Microsoft JhengHei", sans-serif';
+        ['延', '平', '中', '學'].forEach((ch, idx) => {
+          const y = 78 + idx * 116;
+          ctx.strokeText(ch, 64, y);
+          ctx.fillText(ch, 64, y);
+        });
+      } else {
+        ctx.font = '900 68px "Microsoft JhengHei", sans-serif';
+        ctx.strokeText('延 🐞 平', 256, 66);
+        ctx.fillText('延 🐞 平', 256, 66);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createYanpingStartBuilding() {
+      const yp = new THREE.Group();
+      const whiteBandMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 });
+      const greenTileMat = new THREE.MeshStandardMaterial({ color: 0x4d7c5b, roughness: 0.65 });
+      const darkGreenMat = new THREE.MeshStandardMaterial({ color: 0x1e463a, roughness: 0.55 });
+      const glassWindowMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2, metalness: 0.35 });
+
+      // Main 7-story Zhaoyang Building (昭陽樓) with curved corner & horizontal green/white bands
+      const floors = 7;
+      const floorH = 1.45;
+      for (let f = 0; f < floors; f++) {
+        const yBase = 1.6 + f * floorH;
+        const band = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.56, 9.4), whiteBandMat);
+        band.position.set(0, yBase + 0.28, 0);
+        band.castShadow = true;
+        band.receiveShadow = true;
+        yp.add(band);
+
+        const cornerBand = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.56, 16), whiteBandMat);
+        cornerBand.position.set(3.2, yBase + 0.28, 4.2);
+        yp.add(cornerBand);
+
+        const winStrip = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.48, 9.1), glassWindowMat);
+        winStrip.position.set(0, yBase + 0.8, 0);
+        yp.add(winStrip);
+
+        const greenBand = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.41, 9.3), f % 2 === 0 ? greenTileMat : darkGreenMat);
+        greenBand.position.set(0, yBase + 1.24, 0);
+        yp.add(greenBand);
+      }
+
+      // Ground Floor Open-Air Arcade Columns (風雨操場挑高柱列)
+      const colMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.6 });
+      for (let cz = -3.8; cz <= 3.8; cz += 1.9) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.65, 10), colMat);
+        col.position.set(3.2, 0.82, cz);
+        yp.add(col);
+      }
+
+      // Rooftop Crown with Gold "延 🐞 平" Sign
+      const crownY = 1.6 + floors * floorH;
+      const crownBox = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.4, 4.4), whiteBandMat);
+      crownBox.position.set(1.2, crownY + 0.7, 2.2);
+      yp.add(crownBox);
+
+      const topSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.4, 0.9),
+        new THREE.MeshBasicMaterial({ map: createYanpingSignTexture(false), transparent: true })
+      );
+      topSign.position.set(3.32, crownY + 0.85, 2.2);
+      topSign.rotation.y = Math.PI / 2;
+      yp.add(topSign);
+
+      // Vertical Gold "延平中學" Sign along the corner tower
+      const vertSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.15, 4.8),
+        new THREE.MeshBasicMaterial({ map: createYanpingSignTexture(true), transparent: true })
+      );
+      vertSign.position.set(4.62, crownY - 2.6, 4.2);
+      vertSign.rotation.y = Math.PI / 2;
+      yp.add(vertSign);
+
+      // Lower 4-story Jinying Wing (進英樓) with Roof Garden Terrace
+      const wingFloors = 4;
+      for (let f = 0; f < wingFloors; f++) {
+        const wy = 1.6 + f * floorH;
+        const wBand = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.56, 6.2), whiteBandMat);
+        wBand.position.set(1.2, wy + 0.28, 7.2);
+        yp.add(wBand);
+        const wGreen = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.85, 6.1), greenTileMat);
+        wGreen.position.set(1.2, wy + 0.98, 7.2);
+        yp.add(wGreen);
+      }
+      const gardenLawn = new THREE.Mesh(
+        new THREE.BoxGeometry(5.1, 0.14, 5.7),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.9 })
+      );
+      gardenLawn.position.set(1.2, 1.6 + wingFloors * floorH + 0.08, 7.2);
+      yp.add(gardenLawn);
+
+      return yp;
+    }
+
+    const yanpingBuilding = createYanpingStartBuilding();
+    yanpingBuilding.position.set(-19.5, 0, -4.5);
+    courtGroup.add(yanpingBuilding);
+    scene.add(courtGroup);
+
+    // ==================== Roadside Scenery (Clean School Buildings, Clock Tower, Lamps, Trees) ====================
+    const sceneryItems = [];
+    const windowMaterials = [];
+    const lampGlowMaterials = [];
+
+    function createSchoolBuilding(color, floors) {
+      const g = new THREE.Group();
+      const h = floors * 3.1;
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(6.5, h, 11),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.82 })
+      );
+      body.position.y = h / 2;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      g.add(body);
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(6.9, 0.35, 11.4),
+        new THREE.MeshStandardMaterial({ color: 0x475569 })
+      );
+      roof.position.y = h + 0.17;
+      g.add(roof);
+
+      const winMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.15 });
+      windowMaterials.push(winMat);
+      for (let f = 0; f < floors; f++) {
+        for (let w = -1; w <= 1; w++) {
+          const win = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.2, 1.9), winMat);
+          win.position.set(3.26, 1.6 + f * 3.1, w * 3.2);
+          g.add(win);
+        }
+      }
+      return g;
+    }
+
+    function createClockTower() {
+      const g = new THREE.Group();
+      const tower = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 11.5, 4.4),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.78 })
+      );
+      tower.position.y = 5.75;
+      tower.castShadow = true;
+      g.add(tower);
+
+      const spire = new THREE.Mesh(
+        new THREE.ConeGeometry(3.3, 3.2, 4),
+        new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.6 })
+      );
+      spire.rotation.y = Math.PI / 4;
+      spire.position.y = 13.1;
+      g.add(spire);
+
+      const clockFace = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.15, 0.16, 20),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 0.3 })
+      );
+      clockFace.rotation.z = Math.PI / 2;
+      clockFace.position.set(-2.22, 9.6, 0);
+      g.add(clockFace);
+      return g;
+    }
+
+    function createCampusTree() {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.34, 2.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x78350f })
+      );
+      trunk.position.y = 1.1;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const crownMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.85 });
+      const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.45, 12, 10), crownMat);
+      c1.position.y = 2.9;
+      c1.castShadow = true;
+      g.add(c1);
+      const c2 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), crownMat);
+      c2.position.set(0.6, 2.4, 0.4);
+      g.add(c2);
+      g.userData.crownMat = crownMat;
+      return g;
+    }
+
+    function createCampusLamp() {
+      const g = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 4.2, 8), poleMat);
+      post.position.y = 2.1;
+      g.add(post);
+      const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde047, emissiveIntensity: 0.1 });
+      lampGlowMaterials.push(bulbMat);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), bulbMat);
+      bulb.position.y = 4.3;
+      g.add(bulb);
+      return g;
+    }
+
+    const buildingColors = [0xfef3c7, 0xe0e7ff, 0xfce7f3, 0xdcfce7];
+    for (let i = 0; i < 6; i++) {
+      const bLeft = createSchoolBuilding(buildingColors[i % buildingColors.length], 2 + (i % 2));
+      bLeft.position.set(-18.5, 0, -34 - i * 24);
+      scene.add(bLeft);
+      sceneryItems.push({ mesh: bLeft, initZ: -34 - i * 24, span: 144, isTree: false });
+
+      const bRight = (i === 2) ? createClockTower() : createSchoolBuilding(buildingColors[(i + 1) % buildingColors.length], 2 + ((i + 1) % 2));
+      if (i !== 2) bRight.rotation.y = Math.PI;
+      bRight.position.set(16.5, 0, -20 - i * 24);
+      scene.add(bRight);
+      sceneryItems.push({ mesh: bRight, initZ: -20 - i * 24, span: 144, isTree: false });
+
+      const tLeft = createCampusTree();
+      tLeft.position.set(-6.4, 0, -16 - i * 22);
+      scene.add(tLeft);
+      sceneryItems.push({ mesh: tLeft, initZ: -16 - i * 22, span: 132, isTree: true });
+
+      const tRight = createCampusTree();
+      tRight.position.set(6.4, 0, -24 - i * 22);
+      scene.add(tRight);
+      sceneryItems.push({ mesh: tRight, initZ: -24 - i * 22, span: 132, isTree: true });
+
+      const lampL = createCampusLamp();
+      lampL.position.set(-4.7, 0, -12 - i * 22);
+      scene.add(lampL);
+      sceneryItems.push({ mesh: lampL, initZ: -12 - i * 22, span: 132, isTree: false });
+
+      const lampR = createCampusLamp();
+      lampR.position.set(4.7, 0, -22 - i * 22);
+      scene.add(lampR);
+      sceneryItems.push({ mesh: lampR, initZ: -22 - i * 22, span: 132, isTree: false });
+    }
+
+    function resetSceneryPositions() {
+      courtGroup.position.set(0, 0, 0);
+      courtGroup.visible = true;
+      for (const item of sceneryItems) {
+        item.mesh.position.z = item.initZ;
+      }
+    }
+
+    // ==================== 1000m Roadside Milestone Balloon Pillars ====================
+    const milestoneGate = new THREE.Group();
+    function buildMilestoneGate() {
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.4, metalness: 0.6, roughness: 0.25 });
+      const balloonColors = [0xef4444, 0x38bdf8, 0xfacc15, 0xa855f7];
+      [-4.95, 4.95].forEach((px, sideIdx) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.4, 12), goldMat);
+        pillar.position.set(px, 2.2, 0);
+        milestoneGate.add(pillar);
+
+        for (let b = 0; b < 3; b++) {
+          const balloon = new THREE.Mesh(
+            new THREE.SphereGeometry(0.34, 12, 12),
+            new THREE.MeshStandardMaterial({ color: balloonColors[(sideIdx + b) % balloonColors.length], roughness: 0.3 })
+          );
+          balloon.position.set(px + (b - 1) * 0.28, 4.75 + (b % 2) * 0.32, (b - 1) * 0.2);
+          milestoneGate.add(balloon);
+        }
+      });
+    }
+    buildMilestoneGate();
+    milestoneGate.visible = false;
+    scene.add(milestoneGate);
+    let nextMilestoneDist = 1000;
+    let milestoneTriggeredDist = 0;
+
+    // Seasonal Falling Petals / Fireflies Particle System
+    const petalCount = 65;
+    const petalGeo = new THREE.BufferGeometry();
+    const petalPos = new Float32Array(petalCount * 3);
+    for (let i = 0; i < petalCount; i++) {
+      petalPos[i * 3] = (Math.random() - 0.5) * 26;
+      petalPos[i * 3 + 1] = Math.random() * 11 + 1;
+      petalPos[i * 3 + 2] = -Math.random() * 55 + 8;
+    }
+    petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPos, 3));
+    const petalMat = new THREE.PointsMaterial({ color: 0xf472b6, size: 0.28, transparent: true, opacity: 0.85 });
+    const petalPoints = new THREE.Points(petalGeo, petalMat);
+    petalPoints.visible = false;
+    scene.add(petalPoints);
+
+    // Night Sky Stars
+    const starSkyCount = 90;
+    const starSkyGeo = new THREE.BufferGeometry();
+    const starSkyPos = new Float32Array(starSkyCount * 3);
+    for (let i = 0; i < starSkyCount; i++) {
+      starSkyPos[i * 3] = (Math.random() - 0.5) * 95;
+      starSkyPos[i * 3 + 1] = 16 + Math.random() * 24;
+      starSkyPos[i * 3 + 2] = -25 - Math.random() * 85;
+    }
+    starSkyGeo.setAttribute('position', new THREE.BufferAttribute(starSkyPos, 3));
+    const starSkyPoints = new THREE.Points(starSkyGeo, new THREE.PointsMaterial({ color: 0xfef9c3, size: 0.36 }));
+    starSkyPoints.visible = false;
+    scene.add(starSkyPoints);
+
+    function applyTheme(themeId) {
+      const cfg = THEME_CONFIGS[themeId] || THEME_CONFIGS.day;
+      scene.background = new THREE.Color(cfg.sky);
+      scene.fog = new THREE.Fog(cfg.fog, 34, 120);
+      groundMat.color.setHex(cfg.ground);
+      trackMat.color.setHex(cfg.track);
+      dirLight.color.setHex(cfg.sunColor);
+      dirLight.intensity = cfg.sunIntensity;
+      ambientLight.intensity = cfg.ambient;
+
+      const treeColor = themeId === 'cherry' ? 0xf9a8d4 : (themeId === 'autumn' ? 0xea580c : 0x16a34a);
+      for (const item of sceneryItems) {
+        if (item.isTree && item.mesh.userData.crownMat) {
+          item.mesh.userData.crownMat.color.setHex(treeColor);
+        }
+      }
+      windowMaterials.forEach(m => {
+        m.emissive.setHex(cfg.isNight || themeId === 'sunset' ? 0xfde047 : 0x38bdf8);
+        m.emissiveIntensity = cfg.isNight ? 0.65 : (themeId === 'sunset' ? 0.38 : 0.15);
+      });
+      lampGlowMaterials.forEach(m => {
+        m.emissiveIntensity = cfg.isNight ? 0.95 : 0.08;
+      });
+      starSkyPoints.visible = !!cfg.isNight;
+
+      if (cfg.petals) {
+        petalMat.color.setHex(cfg.petals);
+        petalPoints.visible = true;
+      } else {
+        petalPoints.visible = false;
+      }
+    }
+
+    // ==================== Detailed 3D Player Character (Yanping Purple Uniform) ====================
+    const playerGroup = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    playerGroup.add(bodyPivot);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+    const jerseyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+    const purpleTrimMat = new THREE.MeshStandardMaterial({ color: 0x3b1e8c, roughness: 0.55 });
+    const shortsMat = new THREE.MeshStandardMaterial({ color: 0x3b1e8c, roughness: 0.65 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 });
+    const soleMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+    const bandageMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+
+    // Torso (White Shirt with Yanping Deep Purple Side Panels & V-Neck)
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.88, 0.44), jerseyMat);
+    torso.position.y = 1.25;
+    torso.castShadow = true;
+    bodyPivot.add(torso);
+
+    // Yanping Purple Side Panels, Shoulder Stripes, V-Neck & Gold Emblem Pocket
+    const ypSideL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.86, 0.455), purpleTrimMat);
+    ypSideL.position.set(-0.32, 1.25, 0);
+    const ypSideR = ypSideL.clone();
+    ypSideR.position.x = 0.32;
+    const ypShoulder = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.14, 0.46), purpleTrimMat);
+    ypShoulder.position.set(0, 1.63, 0);
+    const ypVNeck = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.22, 3), purpleTrimMat);
+    ypVNeck.rotation.x = Math.PI;
+    ypVNeck.position.set(0, 1.56, 0.225);
+    const ypPocket = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.16, 0.03),
+      new THREE.MeshStandardMaterial({ color: 0xeab308 })
+    );
+    ypPocket.position.set(0.18, 1.38, 0.225);
+    const yanpingUniformDetails = new THREE.Group();
+    yanpingUniformDetails.add(ypSideL, ypSideR, ypShoulder, ypVNeck, ypPocket);
+    bodyPivot.add(yanpingUniformDetails);
+
+    // Waist / Hip Pants Top
+    const shorts = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.36, 0.44), shortsMat);
+    shorts.position.y = 0.72;
+    shorts.castShadow = true;
+    bodyPivot.add(shorts);
+
+    // Left Hopping Leg (Purple Track Pants + White Side Stripe + Sneaker)
+    const leftLegGroup = new THREE.Group();
+    leftLegGroup.position.set(-0.18, 0.56, 0);
+    const leftThigh = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.115, 0.46, 10), shortsMat);
+    leftThigh.position.y = -0.22;
+    leftLegGroup.add(leftThigh);
+    const leftPantStripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.44, 0.08), soleMat);
+    leftPantStripe.position.set(-0.125, -0.22, 0);
+    leftLegGroup.add(leftPantStripe);
+    const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.46), shoeMat);
+    leftShoe.position.set(0, -0.47, 0.08);
+    leftShoe.castShadow = true;
+    leftLegGroup.add(leftShoe);
+    const leftSole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.48), soleMat);
+    leftSole.position.set(0, -0.55, 0.08);
+    leftLegGroup.add(leftSole);
+    bodyPivot.add(leftLegGroup);
+
+    // Right Injured Leg (Purple Track Pants + White Side Stripe + Ankle Bandage)
+    const rightLegGroup = new THREE.Group();
+    rightLegGroup.position.set(0.18, 0.56, 0);
+    rightLegGroup.rotation.x = 0.65;
+    const rightThigh = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.115, 0.4, 10), shortsMat);
+    rightThigh.position.y = -0.18;
+    rightLegGroup.add(rightThigh);
+    const rightPantStripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.38, 0.08), soleMat);
+    rightPantStripe.position.set(0.125, -0.18, 0);
+    rightLegGroup.add(rightPantStripe);
+    const ankleBandage = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.22, 12), bandageMat);
+    ankleBandage.position.set(0, -0.34, -0.05);
+    rightLegGroup.add(ankleBandage);
+    bodyPivot.add(rightLegGroup);
+
+    // Arms
+    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.62, 10), skinMat);
+    leftArm.position.set(-0.48, 1.32, 0);
+    leftArm.rotation.z = 0.25;
+    leftArm.castShadow = true;
+    bodyPivot.add(leftArm);
+
+    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.62, 10), skinMat);
+    rightArm.position.set(0.48, 1.32, 0);
+    rightArm.rotation.z = -0.25;
+    rightArm.castShadow = true;
+    bodyPivot.add(rightArm);
+
+    // Head & Hair & Headband
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 2.02;
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 16), skinMat);
+    headMesh.castShadow = true;
+    headGroup.add(headMesh);
+
+    const hairMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.375, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+    );
+    hairMesh.rotation.x = -0.22;
+    headGroup.add(hairMesh);
+
+    const headband = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.375, 0.375, 0.09, 18),
+      purpleTrimMat
+    );
+    headband.position.y = 0.1;
+    headGroup.add(headband);
+
+    // Skin-specific meshes
+    const nerdGlasses = new THREE.Group();
+    const glassRimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+    const lensL = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.018, 8, 16), glassRimMat);
+    lensL.position.set(-0.12, 0.02, 0.34);
+    const lensR = lensL.clone();
+    lensR.position.x = 0.12;
+    nerdGlasses.add(lensL, lensR);
+    headGroup.add(nerdGlasses);
+
+    const kangarooEars = new THREE.Group();
+    const earMat = new THREE.MeshStandardMaterial({ color: 0xd97706 });
+    const kEarL = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 8), earMat);
+    kEarL.position.set(-0.16, 0.44, 0);
+    const kEarR = kEarL.clone();
+    kEarR.position.x = 0.16;
+    kangarooEars.add(kEarL, kEarR);
+    headGroup.add(kangarooEars);
+
+    const robotAntenna = new THREE.Group();
+    const antStick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.32, 8), poleMat);
+    antStick.position.y = 0.46;
+    const antOrb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    antOrb.position.y = 0.64;
+    robotAntenna.add(antStick, antOrb);
+    headGroup.add(robotAntenna);
+
+    bodyPivot.add(headGroup);
+
+    // ==================== 3D Accessories ====================
+    const accMeshes = {};
+
+    const crownGroup = new THREE.Group();
+    const crownBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.2, 0.18, 8),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.2 })
+    );
+    crownBase.position.y = 0.42;
+    crownGroup.add(crownBase);
+    headGroup.add(crownGroup);
+    accMeshes.crown = crownGroup;
+
+    const catEarsGroup = new THREE.Group();
+    const catMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+    const catInnerMat = new THREE.MeshStandardMaterial({ color: 0xf472b6 });
+    [-0.2, 0.2].forEach(ex => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 4), catMat);
+      ear.position.set(ex, 0.4, 0.04);
+      ear.rotation.z = ex > 0 ? -0.22 : 0.22;
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.15, 4), catInnerMat);
+      inner.position.set(ex, 0.39, 0.07);
+      inner.rotation.z = ear.rotation.z;
+      catEarsGroup.add(ear, inner);
+    });
+    headGroup.add(catEarsGroup);
+    accMeshes.cat_ears = catEarsGroup;
+
+    const backpackGroup = new THREE.Group();
+    const bagBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.62, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 })
+    );
+    bagBody.position.set(0, 1.26, -0.34);
+    bagBody.castShadow = true;
+    const bagPocket = new THREE.Mesh(
+      new THREE.BoxGeometry(0.4, 0.28, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15 })
+    );
+    bagPocket.position.set(0, 1.12, -0.5);
+    backpackGroup.add(bagBody, bagPocket);
+    bodyPivot.add(backpackGroup);
+    accMeshes.backpack = backpackGroup;
+
+    const wingsGroup = new THREE.Group();
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 0.25 });
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 0.06), wingMat);
+    wingL.position.set(-0.48, 1.4, -0.26);
+    wingL.rotation.y = 0.35;
+    const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 0.06), wingMat);
+    wingR.position.set(0.48, 1.4, -0.26);
+    wingR.rotation.y = -0.35;
+    wingsGroup.add(wingL, wingR);
+    bodyPivot.add(wingsGroup);
+    accMeshes.wings = wingsGroup;
+
+    const capeGroup = new THREE.Group();
+    const capeMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.76, 1.05, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.2 })
+    );
+    capeMesh.position.set(0, -0.5, 0);
+    capeGroup.position.set(0, 1.62, -0.24);
+    capeGroup.rotation.x = 0.28;
+    capeGroup.add(capeMesh);
+    bodyPivot.add(capeGroup);
+    accMeshes.cape = capeGroup;
+
+    const haloMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(0.28, 0.035, 10, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfde047 })
+    );
+    haloMesh.rotation.x = Math.PI / 2;
+    haloMesh.position.y = 0.56;
+    headGroup.add(haloMesh);
+    accMeshes.halo = haloMesh;
+
+    const shieldBubble = new THREE.Mesh(
+      new THREE.SphereGeometry(1.38, 20, 16),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28, roughness: 0.1 })
+    );
+    shieldBubble.position.y = 1.25;
+    shieldBubble.visible = false;
+    playerGroup.add(shieldBubble);
+
+    scene.add(playerGroup);
+
+    function applyAppearance() {
+      const skin = saveData.equippedSkin;
+      nerdGlasses.visible = (skin === 'nerd');
+      kangarooEars.visible = (skin === 'kangaroo');
+      robotAntenna.visible = (skin === 'robot');
+      headband.visible = (skin === 'athlete');
+      yanpingUniformDetails.visible = (skin === 'athlete');
+      leftPantStripe.visible = (skin === 'athlete');
+      rightPantStripe.visible = (skin === 'athlete');
+
+      if (skin === 'athlete') {
+        skinMat.color.setHex(0xfde68a);
+        jerseyMat.color.setHex(0xf8fafc);
+        shortsMat.color.setHex(0x3b1e8c);
+      } else if (skin === 'nerd') {
+        skinMat.color.setHex(0xfef08a);
+        jerseyMat.color.setHex(0x1d4ed8);
+        shortsMat.color.setHex(0x334155);
+      } else if (skin === 'kangaroo') {
+        skinMat.color.setHex(0xd97706);
+        jerseyMat.color.setHex(0xf59e0b);
+        shortsMat.color.setHex(0x92400e);
+      } else if (skin === 'robot') {
+        skinMat.color.setHex(0x94a3b8);
+        jerseyMat.color.setHex(0x0284c7);
+        shortsMat.color.setHex(0x0f172a);
+      }
+
+      const shoeCfg = SHOP_CATALOG.shoes.find(s => s.id === saveData.equippedShoe) || SHOP_CATALOG.shoes[0];
+      shoeMat.color.setHex(shoeCfg.color);
+
+      Object.keys(accMeshes).forEach(k => {
+        accMeshes[k].visible = (saveData.equippedAccessory === k);
+      });
+    }
+
+    // ==================== Obstacles & Collectibles ====================
+    const obstacles = [];
+    const starsList = [];
+    const obstacleGroup = new THREE.Group();
+    scene.add(obstacleGroup);
+
+    function createObstacleMesh(type) {
+      const g = new THREE.Group();
+      if (type === 'cone') {
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(0.42, 0.95, 14),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 })
+        );
+        cone.position.y = 0.48;
+        cone.castShadow = true;
+        const stripeM = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.31, 0.22, 14),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        stripeM.position.y = 0.5;
+        g.add(cone, stripeM);
+        g.userData = { type: 'low', halfW: 0.45, minY: 0, maxY: 0.92, rollSpeed: 0 };
+      } else if (type === 'bag') {
+        const bag = new THREE.Mesh(
+          new THREE.BoxGeometry(0.85, 0.72, 0.65),
+          new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.6 })
+        );
+        bag.position.y = 0.36;
+        bag.castShadow = true;
+        g.add(bag);
+        g.userData = { type: 'low', halfW: 0.5, minY: 0, maxY: 0.72, rollSpeed: 0 };
+      } else if (type === 'rolling_ball') {
+        const ball = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.55 })
+        );
+        ball.position.y = 0.42;
+        ball.castShadow = true;
+        g.add(ball);
+        g.userData = { type: 'low', halfW: 0.44, minY: 0, maxY: 0.84, rollSpeed: 7.5, ballMesh: ball };
+      } else if (type === 'vending') {
+        const vm = new THREE.Mesh(
+          new THREE.BoxGeometry(1.55, 2.75, 1.25),
+          new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 })
+        );
+        vm.position.y = 1.38;
+        vm.castShadow = true;
+        const glass = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15, 1.45, 0.08),
+          new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.3 })
+        );
+        glass.position.set(0, 1.65, 0.62);
+        g.add(vm, glass);
+        g.userData = { type: 'high', halfW: 0.78, minY: 0, maxY: 2.75, rollSpeed: 0 };
+      } else if (type === 'banner') {
+        const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 8), poleMat);
+        postL.position.set(-0.95, 1.3, 0);
+        const postR = postL.clone();
+        postR.position.x = 0.95;
+        const banner = new THREE.Mesh(
+          new THREE.BoxGeometry(2.05, 0.85, 0.16),
+          new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.5 })
+        );
+        banner.position.set(0, 1.95, 0);
+        banner.castShadow = true;
+        g.add(postL, postR, banner);
+        g.userData = { type: 'overhead', halfW: 0.82, minY: 1.42, maxY: 2.4, rollSpeed: 0 };
+      }
+      return g;
+    }
+
+    function createStarMesh() {
+      const star = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.36, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.45, metalness: 0.6, roughness: 0.2 })
+      );
+      star.castShadow = true;
+      return star;
+    }
+
+    // ==================== Game State & Player Physics ====================
+    let gameState = 'START'; // START | CUTSCENE | PLAYING | GAMEOVER
+    let cutsceneTimer = 0;
+
+    const player = {
+      lane: 0,
+      x: 0,
+      y: 0,
+      vy: 0,
+      isGrounded: true,
+      isManualJumping: false,
+      coyoteTimer: 0,
+      jumpBufferTimer: 0,
+      bufferedPower: 0.4,
+      autoHopTimer: 0,
+      slideTimer: 0,
+      squashY: 1,
+      tiltZ: 0,
+      shieldActive: false,
+      magnetTimer: 0,
+      boostTimer: 0,
+      combo: 0,
+      lastLandTime: 0
+    };
+
+    let score = 0;
+    let runStars = 0;
+    let distance = 0;
+    let stageIndex = 0;
+    let baseSpeed = 18.2;
+    let spawnCooldown = 0;
+
+    function clearEntities() {
+      while (obstacleGroup.children.length > 0) obstacleGroup.remove(obstacleGroup.children[0]);
+      obstacles.length = 0;
+      starsList.length = 0;
+    }
+
+    function showFloatingMsg(text, color = '#fde047') {
+      const el = document.createElement('div');
+      el.className = 'float-msg';
+      el.style.color = color;
+      el.textContent = text;
+      document.getElementById('popup-layer').appendChild(el);
+      setTimeout(() => el.remove(), 920);
+    }
+
+    let milestoneToastTimer = null;
+    function showMilestoneToast(meters) {
+      const toast = document.getElementById('milestone-toast');
+      toast.textContent = `🏅 突破 ${meters.toLocaleString()} 公尺大關！獎勵 +20 ⭐`;
+      toast.classList.add('show');
+      clearTimeout(milestoneToastTimer);
+      milestoneToastTimer = setTimeout(() => toast.classList.remove('show'), 2300);
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-score').textContent = Math.floor(score);
+      document.getElementById('hud-stars').textContent = saveData.stars;
+      document.getElementById('hud-dist').textContent = Math.floor(distance);
+
+      const comboPill = document.getElementById('hud-combo-pill');
+      if (player.combo > 1) {
+        comboPill.style.display = 'inline-flex';
+        document.getElementById('hud-combo').textContent = player.combo;
+      } else {
+        comboPill.style.display = 'none';
+      }
+
+      const stageDist = distance % STAGE_INTERVAL;
+      const pct = Math.min(100, (stageDist / STAGE_INTERVAL) * 100);
+      document.getElementById('stage-fill').style.width = pct + '%';
+      document.getElementById('stage-target-label').textContent = CLASSROOM_NAMES[stageIndex % CLASSROOM_NAMES.length];
+
+      const shieldBtn = document.getElementById('btn-shield');
+      document.getElementById('shield-count').textContent = saveData.items.shield || 0;
+      if (gameState === 'PLAYING' && (saveData.items.shield > 0) && !player.shieldActive) {
+        shieldBtn.style.display = 'block';
+      } else {
+        shieldBtn.style.display = 'none';
+      }
+      shieldBubble.visible = player.shieldActive || player.boostTimer > 0;
+    }
+
+    // ==================== Controls & Input Handling ====================
+    let gesturePointerId = null;
+    let gestureStartX = 0;
+    let gestureStartY = 0;
+    let gestureHandled = false;
+
+    function resetInputStates() {
+      gesturePointerId = null;
+      gestureHandled = false;
+    }
+
+    function changeLane(dir) {
+      if (gameState !== 'PLAYING') return;
+      const nextLane = Math.max(-1, Math.min(1, player.lane + dir));
+      if (nextLane !== player.lane) {
+        player.lane = nextLane;
+        player.tiltZ = -dir * 0.28;
+        SFX.dash();
+      }
+    }
+
+    function canPlayerJumpNow() {
+      return player.isGrounded || !player.isManualJumping || player.coyoteTimer > 0 || player.y < 0.35;
+    }
+
+    function executeJump(power = 0.45) {
+      if (gameState !== 'PLAYING') return;
+      if (!canPlayerJumpNow()) {
+        player.jumpBufferTimer = 0.18;
+        player.bufferedPower = power;
+        return;
+      }
+
+      const shoeCfg = SHOP_CATALOG.shoes.find(s => s.id === saveData.equippedShoe) || SHOP_CATALOG.shoes[0];
+      const jumpMult = shoeCfg.jumpMult || 1.0;
+
+      player.slideTimer = 0;
+      player.isGrounded = false;
+      player.isManualJumping = true;
+      player.coyoteTimer = 0;
+      player.jumpBufferTimer = 0;
+      player.vy = (10.6 + power * 4.6) * jumpMult;
+      player.squashY = 1.26;
+
+      const now = performance.now();
+      if (now - player.lastLandTime < 260 && player.lastLandTime > 0) {
+        player.combo++;
+        score += 25 * player.combo;
+        SFX.perfect();
+        showFloatingMsg(`⚡ PERFECT x${player.combo}!`, '#38bdf8');
+      } else {
+        if (power > 0.5) SFX.bigJump();
+        else SFX.hop();
+      }
+    }
+
+    function executeSlide() {
+      if (gameState !== 'PLAYING') return;
+      if (!player.isGrounded) {
+        player.vy = -22;
+      }
+      player.slideTimer = 0.62;
+      SFX.slide();
+    }
+
+    function activateShield() {
+      if (gameState !== 'PLAYING') return;
+      if (player.shieldActive || (saveData.items.shield || 0) <= 0) return;
+      saveData.items.shield--;
+      persistSave();
+      player.shieldActive = true;
+      SFX.perfect();
+      showFloatingMsg('🛡️ 防撞護盾已啟動！', '#38bdf8');
+      updateHUD();
+    }
+
+    // Full-screen Touch/Mouse Gesture Controls
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.modal-card') || e.target.closest('button')) return;
+      if (gameState === 'CUTSCENE') {
+        finishCutscene();
+        return;
+      }
+      if (gameState !== 'PLAYING') return;
+      if (gesturePointerId !== null) return;
+      gesturePointerId = e.pointerId;
+      gestureStartX = e.clientX;
+      gestureStartY = e.clientY;
+      gestureHandled = false;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== gesturePointerId || gestureHandled || gameState !== 'PLAYING') return;
+      const dx = e.clientX - gestureStartX;
+      const dy = e.clientY - gestureStartY;
+      if (Math.abs(dx) > 26 && Math.abs(dx) > Math.abs(dy)) {
+        changeLane(dx > 0 ? 1 : -1);
+        gestureHandled = true;
+      } else if (dy < -28 && Math.abs(dy) > Math.abs(dx)) {
+        const power = Math.min(1.0, Math.abs(dy) / 105);
+        executeJump(power);
+        gestureHandled = true;
+      } else if (dy > 28 && Math.abs(dy) > Math.abs(dx)) {
+        executeSlide();
+        gestureHandled = true;
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerId === gesturePointerId) {
+        const moveDist = Math.hypot(e.clientX - gestureStartX, e.clientY - gestureStartY);
+        if (!gestureHandled && moveDist < 18 && gameState === 'PLAYING') {
+          executeJump(0.24);
+        }
+        gesturePointerId = null;
+        gestureHandled = false;
+      }
+    });
+
+    window.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === gesturePointerId) {
+        gesturePointerId = null;
+        gestureHandled = false;
+      }
+    });
+
+    // On-screen Action Buttons
+    document.getElementById('btn-jump').addEventListener('pointerdown', (e) => { e.stopPropagation(); executeJump(0.45); });
+    document.getElementById('btn-slide').addEventListener('pointerdown', (e) => { e.stopPropagation(); executeSlide(); });
+    document.getElementById('btn-shield').addEventListener('pointerdown', (e) => { e.stopPropagation(); activateShield(); });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (gameState === 'CUTSCENE' && (e.code === 'Space' || e.code === 'Enter')) { finishCutscene(); return; }
+      if (gameState !== 'PLAYING') return;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') changeLane(-1);
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') changeLane(1);
+      else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') executeJump(0.5);
+      else if (e.code === 'ArrowDown' || e.code === 'KeyS') executeSlide();
+      else if (e.code === 'KeyE' || e.code === 'ShiftLeft') activateShield();
+    });
+
+    // ==================== Cutscene & Run Lifecycle ====================
+    function beginGameWithCutscene() {
+      ensureAudio();
+      resetInputStates();
+      resetSceneryPositions();
+      clearEntities();
+
+      document.getElementById('start-modal').classList.add('hidden');
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('shop-modal').classList.add('hidden');
+
+      score = 0;
+      runStars = 0;
+      distance = 0;
+      stageIndex = 0;
+      nextMilestoneDist = 1000;
+      milestoneTriggeredDist = 0;
+      milestoneGate.visible = false;
+      baseSpeed = 18.2;
+      spawnCooldown = 0.55;
+
+      player.lane = 0;
+      player.x = 0;
+      player.y = 0;
+      player.vy = 0;
+      player.isGrounded = true;
+      player.isManualJumping = false;
+      player.coyoteTimer = 0;
+      player.jumpBufferTimer = 0;
+      player.autoHopTimer = 0;
+      player.slideTimer = 0;
+      player.squashY = 1;
+      player.tiltZ = 0;
+      player.combo = 0;
+      player.lastLandTime = 0;
+      player.shieldActive = false;
+      player.magnetTimer = 0;
+      player.boostTimer = 0;
+
+      if ((saveData.items.magnet || 0) > 0) {
+        saveData.items.magnet--;
+        player.magnetTimer = 15;
+      }
+      if ((saveData.items.boost || 0) > 0) {
+        saveData.items.boost--;
+        player.boostTimer = 6.5;
+      }
+      persistSave();
+
+      gameState = 'CUTSCENE';
+      cutsceneTimer = 0;
+      playerGroup.position.set(-9.2, 0, -1.2);
+      playerGroup.rotation.y = -Math.PI / 2;
+      cutsceneBall.position.set(-10.3, 0.24, -1.5);
+
+      const themeCfg = THEME_CONFIGS[saveData.equippedTheme] || THEME_CONFIGS.day;
+      const banner = document.getElementById('cutscene-banner');
+      banner.textContent = themeCfg.cutsceneIntro;
+      banner.style.display = 'block';
+      updateHUD();
+    }
+
+    function finishCutscene() {
+      if (gameState !== 'CUTSCENE') return;
+      gameState = 'PLAYING';
+      document.getElementById('cutscene-banner').style.display = 'none';
+      playerGroup.position.set(0, 0, 0);
+      playerGroup.rotation.y = Math.PI;
+      if (player.boostTimer > 0) showFloatingMsg('🚀 開局噴射衝刺啟動！', '#38bdf8');
+      if (player.magnetTimer > 0) showFloatingMsg('🧲 星星磁鐵啟動中！', '#fde047');
+      updateHUD();
+    }
+
+    function triggerGameOver() {
+      gameState = 'GAMEOVER';
+      SFX.crash();
+      const finalScore = Math.floor(score);
+      if (finalScore > saveData.bestScore) saveData.bestScore = finalScore;
+      persistSave();
+
+      document.getElementById('gameover-badge').textContent = `最佳紀錄：${saveData.bestScore} 分`;
+      document.getElementById('gameover-title').textContent = `距離「${CLASSROOM_NAMES[stageIndex % CLASSROOM_NAMES.length]}」還差一點！`;
+      document.getElementById('gameover-summary').textContent =
+        `本次單腳跳了 ${Math.floor(distance)} m，獲得 ${finalScore} 分與 ⭐ ${runStars} 顆星星！`;
+      document.getElementById('gameover-modal').classList.remove('hidden');
+      updateHUD();
+    }
+
+    // ==================== Spawning Obstacles & Stars ====================
+    function spawnWave() {
+      const lanes = [-1, 0, 1];
+      const blockedLane = lanes[Math.floor(Math.random() * lanes.length)];
+      const types = distance > 120 ? ['cone', 'bag', 'rolling_ball', 'vending', 'banner'] : ['cone', 'bag', 'vending', 'banner'];
+      const chosenType = types[Math.floor(Math.random() * types.length)];
+
+      const obs = createObstacleMesh(chosenType);
+      obs.position.set(blockedLane * LANE_WIDTH, 0, -82);
+      obstacleGroup.add(obs);
+      obstacles.push(obs);
+
+      // Higher difficulty multi-lane combos while always keeping at least 1 lane passable
+      const twoLaneChance = Math.min(0.68, 0.25 + distance * 0.00055);
+      if (Math.random() < twoLaneChance) {
+        const otherLanes = lanes.filter(l => l !== blockedLane);
+        const secondLane = otherLanes[Math.floor(Math.random() * otherLanes.length)];
+        const secondPool = ['cone', 'bag', 'rolling_ball', 'banner'];
+        const secondType = secondPool[Math.floor(Math.random() * secondPool.length)];
+        const obs2 = createObstacleMesh(secondType);
+        obs2.position.set(secondLane * LANE_WIDTH, 0, -82);
+        obstacleGroup.add(obs2);
+        obstacles.push(obs2);
+      }
+
+      const safeLanes = lanes.filter(l => l !== blockedLane);
+      const starLane = safeLanes[Math.floor(Math.random() * safeLanes.length)];
+      for (let i = 0; i < 3; i++) {
+        const st = createStarMesh();
+        st.position.set(starLane * LANE_WIDTH, 0.95, -80 - i * 2.6);
+        obstacleGroup.add(st);
+        starsList.push(st);
+      }
+    }
+
+    // ==================== Shop Modal Logic ====================
+    let currentShopTab = 'skins';
+    let modalBehindShop = null;
+
+    function renderShop() {
+      document.getElementById('shop-stars').textContent = saveData.stars;
+      const grid = document.getElementById('shop-grid');
+      grid.innerHTML = '';
+      const list = SHOP_CATALOG[currentShopTab] || [];
+
+      list.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'shop-item';
+
+        let owned = false;
+        let equipped = false;
+        if (currentShopTab === 'skins') {
+          owned = saveData.unlockedSkins.includes(item.id);
+          equipped = saveData.equippedSkin === item.id;
+        } else if (currentShopTab === 'accessories') {
+          owned = saveData.unlockedAccessories.includes(item.id);
+          equipped = saveData.equippedAccessory === item.id;
+        } else if (currentShopTab === 'shoes') {
+          owned = saveData.unlockedShoes.includes(item.id);
+          equipped = saveData.equippedShoe === item.id;
+        } else if (currentShopTab === 'themes') {
+          owned = saveData.unlockedThemes.includes(item.id);
+          equipped = saveData.equippedTheme === item.id;
+        }
+
+        if (equipped) card.classList.add('equipped');
+
+        const countText = currentShopTab === 'items' ? ` (持有: ${saveData.items[item.id] || 0})` : '';
+        card.innerHTML = `
+          <div>
+            <div class="shop-item-title">${item.name}${countText}</div>
+            <div class="shop-item-desc">${item.desc}</div>
+          </div>
+        `;
+
+        const btn = document.createElement('button');
+        btn.className = 'shop-buy-btn';
+
+        if (currentShopTab === 'items') {
+          btn.textContent = `⭐ ${item.cost} 購買 +1`;
+          btn.disabled = saveData.stars < item.cost;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (saveData.stars >= item.cost) {
+              saveData.stars -= item.cost;
+              saveData.items[item.id] = (saveData.items[item.id] || 0) + 1;
+              persistSave();
+              SFX.star();
+              renderShop();
+              updateHUD();
+            }
+          });
+        } else if (equipped) {
+          btn.textContent = '✅ 使用中';
+          btn.classList.add('equipped');
+        } else if (owned) {
+          btn.textContent = '裝備 / 切換';
+          btn.classList.add('equip');
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentShopTab === 'skins') saveData.equippedSkin = item.id;
+            if (currentShopTab === 'accessories') saveData.equippedAccessory = item.id;
+            if (currentShopTab === 'shoes') saveData.equippedShoe = item.id;
+            if (currentShopTab === 'themes') { saveData.equippedTheme = item.id; applyTheme(item.id); }
+            persistSave();
+            applyAppearance();
+            SFX.hop();
+            renderShop();
+          });
+        } else {
+          btn.textContent = `⭐ ${item.cost} 解鎖`;
+          btn.disabled = saveData.stars < item.cost;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (saveData.stars >= item.cost) {
+              saveData.stars -= item.cost;
+              if (currentShopTab === 'skins') { saveData.unlockedSkins.push(item.id); saveData.equippedSkin = item.id; }
+              if (currentShopTab === 'accessories') { saveData.unlockedAccessories.push(item.id); saveData.equippedAccessory = item.id; }
+              if (currentShopTab === 'shoes') { saveData.unlockedShoes.push(item.id); saveData.equippedShoe = item.id; }
+              if (currentShopTab === 'themes') { saveData.unlockedThemes.push(item.id); saveData.equippedTheme = item.id; applyTheme(item.id); }
+              persistSave();
+              applyAppearance();
+              SFX.stageClear();
+              renderShop();
+              updateHUD();
+            }
+          });
+        }
+        card.appendChild(btn);
+        grid.appendChild(card);
+      });
+    }
+
+    document.getElementById('shop-tabs').addEventListener('click', (e) => {
+      const tab = e.target.closest('.shop-tab');
+      if (!tab) return;
+      document.querySelectorAll('.shop-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      currentShopTab = tab.dataset.tab;
+      renderShop();
+    });
+
+    function openShop(sourceModalId) {
+      ensureAudio();
+      modalBehindShop = sourceModalId;
+      if (sourceModalId) document.getElementById(sourceModalId).classList.add('hidden');
+      renderShop();
+      document.getElementById('shop-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-open-shop-start').addEventListener('click', (e) => { e.stopPropagation(); openShop('start-modal'); });
+    document.getElementById('btn-open-shop-over').addEventListener('click', (e) => { e.stopPropagation(); openShop('gameover-modal'); });
+    document.getElementById('btn-close-shop').addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('shop-modal').classList.add('hidden');
+      if (modalBehindShop) document.getElementById(modalBehindShop).classList.remove('hidden');
+    });
+    document.getElementById('btn-start').addEventListener('click', (e) => { e.stopPropagation(); beginGameWithCutscene(); });
+    document.getElementById('btn-restart').addEventListener('click', (e) => { e.stopPropagation(); beginGameWithCutscene(); });
+
+    // ==================== Main Animation Loop ====================
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (petalPoints.visible) {
+        const arr = petalPoints.geometry.attributes.position.array;
+        for (let i = 0; i < petalCount; i++) {
+          arr[i * 3 + 1] -= dt * 1.4;
+          arr[i * 3] += Math.sin(now * 0.002 + i) * dt * 0.6;
+          if (arr[i * 3 + 1] < 0.2) arr[i * 3 + 1] = 11;
+        }
+        petalPoints.geometry.attributes.position.needsUpdate = true;
+      }
+
+      if (gameState === 'START') {
+        camera.position.set(0, 4.4, 7.2);
+        camera.lookAt(0, 1.3, -4);
+        playerGroup.position.set(0, Math.abs(Math.sin(now * 0.006)) * 0.25, 0);
+        playerGroup.rotation.y = Math.PI + Math.sin(now * 0.002) * 0.25;
+      } else if (gameState === 'CUTSCENE') {
+        cutsceneTimer += dt;
+        const themeCfg = THEME_CONFIGS[saveData.equippedTheme] || THEME_CONFIGS.day;
+        camera.position.set(-4.8, 3.6, 4.2);
+        camera.lookAt(-10.2, 1.4, -1.6);
+
+        if (cutsceneTimer < 1.2) {
+          const t = cutsceneTimer / 1.2;
+          playerGroup.position.y = Math.sin(t * Math.PI) * 1.4;
+          cutsceneBall.position.y = 0.24 + Math.sin(t * Math.PI) * 2.6;
+        } else if (cutsceneTimer < 2.6) {
+          playerGroup.position.y = 0;
+          bodyPivot.rotation.z = Math.sin(cutsceneTimer * 24) * 0.14;
+          document.getElementById('cutscene-banner').textContent = themeCfg.cutsceneCall;
+        } else {
+          bodyPivot.rotation.z = 0;
+          finishCutscene();
+        }
+      } else if (gameState === 'PLAYING') {
+        const shoeCfg = SHOP_CATALOG.shoes.find(s => s.id === saveData.equippedShoe) || SHOP_CATALOG.shoes[0];
+        const speedMult = (player.boostTimer > 0 ? 1.85 : 1.0) + Math.min(0.45, player.combo * 0.04);
+        const speed = (baseSpeed + Math.min(11, distance * 0.006)) * speedMult;
+
+        if (player.boostTimer > 0) player.boostTimer -= dt;
+        if (player.magnetTimer > 0) player.magnetTimer -= dt;
+
+        const deltaDist = speed * dt;
+        distance += deltaDist;
+        score += deltaDist * 2.3 * (shoeCfg.scoreMult || 1.0);
+
+        // Check Classroom Stage Completion (Every 600m)
+        const currentStage = Math.floor(distance / STAGE_INTERVAL);
+        if (currentStage > stageIndex) {
+          const clearedName = CLASSROOM_NAMES[stageIndex % CLASSROOM_NAMES.length];
+          stageIndex = currentStage;
+          saveData.stars += 15;
+          runStars += 15;
+          score += 500;
+          persistSave();
+          SFX.stageClear();
+          showFloatingMsg(`🏫 抵達${clearedName}！⭐ +15 & +500分`, '#4ade80');
+        }
+
+        // Check 1000m Roadside Visual Milestone
+        if (distance >= nextMilestoneDist - 85 && !milestoneGate.visible && milestoneTriggeredDist < nextMilestoneDist) {
+          milestoneGate.visible = true;
+          milestoneGate.position.z = -(nextMilestoneDist - distance);
+        }
+        if (milestoneGate.visible) {
+          milestoneGate.position.z += deltaDist;
+          if (milestoneGate.position.z >= 0 && milestoneTriggeredDist < nextMilestoneDist) {
+            milestoneTriggeredDist = nextMilestoneDist;
+            saveData.stars += 20;
+            runStars += 20;
+            score += 1000;
+            persistSave();
+            SFX.stageClear();
+            showMilestoneToast(nextMilestoneDist);
+            rimPulseZ = 0;
+            rimPulseMat.opacity = 0.85;
+            nextMilestoneDist += 1000;
+          }
+          if (milestoneGate.position.z > 16) {
+            milestoneGate.visible = false;
+          }
+        }
+        if (rimPulseMat.opacity > 0) {
+          rimPulseZ -= dt * 55;
+          rimPulseL.position.z = rimPulseZ;
+          rimPulseR.position.z = rimPulseZ;
+          rimPulseMat.opacity = Math.max(0, rimPulseMat.opacity - dt * 1.1);
+        }
+
+        // Move Starting Basketball Court & Yanping Building backwards
+        if (courtGroup.visible) {
+          courtGroup.position.z += deltaDist;
+          if (courtGroup.position.z > 32) courtGroup.visible = false;
+        }
+
+        // Smooth Scenery Wrap behind camera
+        for (const item of sceneryItems) {
+          item.mesh.position.z += deltaDist;
+          if (item.mesh.position.z > 22) {
+            item.mesh.position.z -= item.span;
+          }
+        }
+
+        // Lateral Lane Movement
+        const targetX = player.lane * LANE_WIDTH;
+        player.x += (targetX - player.x) * Math.min(1, dt * 19.5);
+        player.tiltZ += (0 - player.tiltZ) * Math.min(1, dt * 11);
+
+        // Jump Buffer & Gravity
+        if (player.jumpBufferTimer > 0) player.jumpBufferTimer -= dt;
+
+        if (!player.isGrounded) {
+          player.vy -= 33.5 * dt;
+          player.y += player.vy * dt;
+          if (player.y <= 0) {
+            player.y = 0;
+            player.vy = 0;
+            player.isGrounded = true;
+            player.isManualJumping = false;
+            player.coyoteTimer = 0.14;
+            player.autoHopTimer = 0.15;
+            player.squashY = 0.78;
+            player.lastLandTime = performance.now();
+            if (player.jumpBufferTimer > 0) {
+              executeJump(player.bufferedPower);
+            }
+          }
+        } else {
+          if (player.coyoteTimer > 0) player.coyoteTimer -= dt;
+          player.autoHopTimer -= dt;
+          if (player.autoHopTimer <= 0 && player.slideTimer <= 0) {
+            player.vy = 5.0;
+            player.isGrounded = false;
+            player.isManualJumping = false;
+            player.squashY = 1.12;
+          }
+        }
+
+        // Slide / Duck Posture
+        if (player.slideTimer > 0) {
+          player.slideTimer -= dt;
+          bodyPivot.scale.set(1.12, 0.52, 1.12);
+          bodyPivot.rotation.x = 0.45;
+        } else {
+          player.squashY += (1 - player.squashY) * Math.min(1, dt * 15);
+          bodyPivot.scale.set(2 - player.squashY, player.squashY, 2 - player.squashY);
+          bodyPivot.rotation.x = 0.08;
+        }
+
+        // Accessory animations
+        if (accMeshes.wings.visible) {
+          accMeshes.wings.children[0].rotation.y = 0.35 + Math.sin(now * 0.015) * 0.25;
+          accMeshes.wings.children[1].rotation.y = -0.35 - Math.sin(now * 0.015) * 0.25;
+        }
+        if (accMeshes.cape.visible) {
+          accMeshes.cape.rotation.x = 0.35 + Math.sin(now * 0.014) * 0.14;
+        }
+
+        playerGroup.position.set(player.x, player.y, 0);
+        bodyPivot.rotation.z = player.tiltZ;
+
+        // Dynamic Speed FOV & Camera Follow
+        const targetFov = 60 + Math.min(6, (speed - 18) * 0.45);
+        camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+        camera.updateProjectionMatrix();
+        camera.position.set(player.x * 0.45, 4.35 + player.y * 0.32, 7.1);
+        camera.lookAt(player.x * 0.65, 1.35 + player.y * 0.25, -6);
+
+        // Spawn Waves
+        spawnCooldown -= dt;
+        if (spawnCooldown <= 0) {
+          spawnWave();
+          spawnCooldown = Math.max(0.58, 1.28 - distance * 0.0005);
+        }
+
+        // Update Obstacles & Collision
+        const playerHeight = player.slideTimer > 0 ? 0.95 : 2.1;
+        const playerMinY = player.y;
+        const playerMaxY = player.y + playerHeight;
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const obs = obstacles[i];
+          const d = obs.userData;
+          obs.position.z += deltaDist + (d.rollSpeed || 0) * dt;
+          if (d.ballMesh) d.ballMesh.rotation.x += dt * 12;
+
+          const hitZ = Math.abs(obs.position.z) < 0.68;
+          const hitX = Math.abs(obs.position.x - player.x) < (d.halfW + 0.32);
+          const hitY = (playerMaxY > d.minY + 0.1) && (playerMinY < d.maxY - 0.12);
+
+          if (hitZ && hitX && hitY) {
+            if (player.boostTimer > 0) {
+              obstacleGroup.remove(obs);
+              obstacles.splice(i, 1);
+              score += 50;
+              SFX.shieldBreak();
+              continue;
+            } else if (player.shieldActive) {
+              player.shieldActive = false;
+              obstacleGroup.remove(obs);
+              obstacles.splice(i, 1);
+              SFX.shieldBreak();
+              showFloatingMsg('🛡️ 護盾抵擋了一次撞擊！', '#38bdf8');
+              updateHUD();
+              continue;
+            } else {
+              triggerGameOver();
+              break;
+            }
+          }
+
+          if (obs.position.z > 14) {
+            obstacleGroup.remove(obs);
+            obstacles.splice(i, 1);
+          }
+        }
+
+        // Update Collectible Stars
+        for (let i = starsList.length - 1; i >= 0; i--) {
+          const st = starsList[i];
+          st.position.z += deltaDist;
+          st.rotation.y += dt * 3.5;
+
+          if (player.magnetTimer > 0 && st.position.z > -24 && st.position.z < 4) {
+            st.position.x += (player.x - st.position.x) * dt * 9;
+            st.position.y += ((player.y + 1.0) - st.position.y) * dt * 9;
+            st.position.z += (0 - st.position.z) * dt * 6;
+          }
+
+          const distToPlayer = Math.hypot(st.position.x - player.x, (st.position.y - (player.y + 1.0)), st.position.z);
+          if (distToPlayer < 1.15) {
+            saveData.stars++;
+            runStars++;
+            score += 30;
+            persistSave();
+            SFX.star();
+            obstacleGroup.remove(st);
+            starsList.splice(i, 1);
+            continue;
+          }
+
+          if (st.position.z > 14) {
+            obstacleGroup.remove(st);
+            starsList.splice(i, 1);
+          }
+        }
+
+        updateHUD();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Boot
+    applyTheme(saveData.equippedTheme);
+    applyAppearance();
+    updateHUD();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
